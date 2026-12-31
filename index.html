@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nashville live scanner</title>
+<meta name="description" content="Live police, fire, medical and weather activity for Davidson County, Tennessee.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scanner">
+<meta name="theme-color" content="#a8121c">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1314);--ink:light-dark(#1d1517,#f7eeee);--soft:light-dark(#66585b,#bfaeb0);--line:light-dark(#e6dcdd,#3b2b2d);--red:#a8121c;
+--police:light-dark(#1746a2,#8fb4ff);--fire:light-dark(#b3141f,#ff8d86);--crash:light-dark(#8a4b00,#f3b25e);--medical:light-dark(#0b6b63,#6fd3c8);--hot:light-dark(#fff0ee,#371a1c)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+header,.wx,main,footer{padding-left:max(16px,calc((100vw - 860px)/2),env(safe-area-inset-left));padding-right:max(16px,calc((100vw - 860px)/2),env(safe-area-inset-right))}
+header{background:var(--red);color:#fff;padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:16px}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;line-height:1.05;margin:0}
+h1{font-size:38px}h2{font-size:24px;margin:28px 0 6px}h3{font-size:22px}
+#status{margin:6px 0 0}
+#status::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#fff;margin-right:8px}
+#status.bad::before{background:none;border:2px solid #fff}
+.wx{background:light-dark(#f3e3c3,#3a2d14);padding-block:14px}
+.wx.alert{background:#ffcf33;color:#1d1517}
+.wx p{margin:4px 0}.wx details{margin-top:8px}.wx pre{white-space:pre-wrap;font:inherit;margin:8px 0}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}
+.tools{display:grid;gap:10px;padding:16px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+button,input{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--police);outline-offset:2px}
+.row{display:flex;gap:8px}.row input{flex:1}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+li time{font-weight:600;font-variant-numeric:tabular-nums}li time small{display:block;font-weight:400;color:var(--soft);font-size:14px}
+li p{margin:3px 0 0}li .k{font-weight:600}
+.police .k,.police h3{color:var(--police)}.fire .k,.fire h3{color:var(--fire)}.crash .k,.crash h3{color:var(--crash)}.medical .k,.medical h3{color:var(--medical)}
+.big{background:var(--hot);margin-inline:-10px;padding-inline:10px;border-radius:8px}
+.new{animation:n 6s ease-out}@keyframes n{0%,40%{background:#ffe680;color:#1d1517}}
+@media(prefers-reduced-motion:reduce){.new{animation:none}}
+.soft{color:var(--soft);font-size:15px}
+a{color:inherit}.links a{display:inline-flex;align-items:center;min-height:44px}
+footer{border-top:1px solid var(--line);margin-top:28px;padding-block:18px calc(32px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<header><h1>Nashville live scanner</h1><p id="status" role="status">Connecting to the live feeds…</p></header>
+<section class="wx" id="wx" aria-label="Weather"><p>Checking weather alerts…</p></section>
+<main>
+<div class="tools">
+<div class="chips" id="chips" role="group" aria-label="Type of call"></div>
+<div class="row"><input id="find" type="search" placeholder="Street, area or ZIP" aria-label="Filter by street, area or ZIP"><button id="sound" aria-pressed="false">Sound off</button></div>
+<div><button id="quiet" aria-pressed="false">Hide burglar alarms</button></div>
+</div>
+<div id="problems" class="soft" role="alert"></div>
+<h2>Happening now</h2><ul id="now"></ul>
+<div id="oldwrap" hidden><h2>Still listed from earlier</h2><p class="soft">These calls came in over three hours ago and the city hasn't cleared them. The scene may be long over.</p><ul id="old"></ul></div>
+<div id="waterwrap" hidden><h2>Water outages</h2><ul id="water"></ul></div>
+</main>
+<footer>
+<h2 style="margin-top:0">Listen and look elsewhere</h2>
+<p class="links"><a href="https://www.broadcastify.com/listen/feed/42114" target="_blank" rel="noopener">Highway Patrol and TDOT radio (audio)</a><br><a href="https://smartway.tn.gov" target="_blank" rel="noopener">TDOT traffic cameras and crashes</a><br><a href="https://www.weather.gov/ohx/" target="_blank" rel="noopener">National Weather Service Nashville</a></p>
+<p class="soft">Police calls are the major ones Metro publishes, not every call. Fire and medical calls show a ZIP code, because the city leaves out the address. A call is a first report, not a confirmed event. This page keeps no history. Don't rely on it for safety. In an emergency, call 911.</p>
+<p class="soft">Sources: Metro Nashville Open Data, Metro Water Services and the National Weather Service.</p>
+</footer>
+<script>
+{
+const $=i=>document.getElementById(i), esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const ARC='https://services2.arcgis.com/HdTo6HJqh92wn4D8/arcgis/rest/services/';
+const POLICE=ARC+'Metro_Nashville_Police_Department_Active_Dispatch_Table_view/FeatureServer/0';
+const FIRE=ARC+'Nashville_Fire_Department_Active_Incidents_view/FeatureServer/0';
+const WATER=ARC+'Metro_Water_Services_Outages_Feature_Layer_view2/FeatureServer/0';
+const EVERY=45e3, OLD=3*36e5;
+const ZIPS={37013:'Antioch',37015:'Ashland City',37027:'Brentwood',37072:'Goodlettsville',37076:'Hermitage',37080:'Joelton',37086:'La Vergne',37115:'Madison',37122:'Mt. Juliet',37135:'Nolensville',37138:'Old Hickory',37143:'Pegram',37189:'Whites Creek',37201:'Downtown',37203:'Midtown and the Gulch',37204:'12 South and Berry Hill',37205:'Belle Meade and West Meade',37206:'East Nashville',37207:'Northeast Nashville',37208:'North Nashville and Germantown',37209:'Sylvan Park and the Nations',37210:'Southeast of downtown',37211:'South Nashville',37212:'Hillsboro Village',37214:'Donelson',37215:'Green Hills',37216:'Inglewood',37217:'Airport and Priest Lake',37218:'Bordeaux',37219:'Downtown',37220:'Oak Hill',37221:'Bellevue',37228:'MetroCenter'};
+// Fire Department type codes, matched in order. Unmatched codes are shown as the city sends them.
+const TYPES=[[/^FIRERES/,'House or residential fire','fire'],[/^FIRECOM/,'Commercial building fire','fire'],[/^FIREVEH|^VEHFIRE/,'Vehicle fire','fire'],[/^FIREGRASS|^GRASS|^BRUSH/,'Grass or brush fire','fire'],[/FIRE/,'Fire','fire'],[/SMOKE/,'Smoke reported','fire'],[/^ALARM/,'Alarm sounding','fire'],[/GAS/,'Gas call','fire'],[/HAZ/,'Hazardous materials','fire'],[/WIRE/,'Wires down','fire'],[/RESCUE|EXTRIC|ELEVAT|WATERRES/,'Rescue','fire'],
+[/^MVAROLL/,'Vehicle crash, rollover','crash'],[/^MVA.*PED|PEDEST/,'Vehicle crash with a pedestrian','crash'],[/^MVA|^MVC/,'Vehicle crash','crash'],
+[/^HEART/,'Heart problem','medical'],[/^SICK/,'Sick person','medical'],[/^UNCONS/,'Unconscious person','medical'],[/^PSYCH/,'Mental health call','medical'],[/^CHEST/,'Chest pain','medical'],[/^FALL/,'Fall','medical'],[/^SEIZ/,'Seizure','medical'],[/^TRAUMA/,'Injury','medical'],[/^STROKE/,'Possible stroke','medical'],[/^ALLERG/,'Allergic reaction','medical'],[/^BREATH/,'Trouble breathing','medical'],[/^ABDOM/,'Abdominal pain','medical'],[/^OVERD|^OD$/,'Possible overdose','medical'],[/^CARDIAC|^ARREST/,'Cardiac arrest','medical'],[/^DIAB/,'Diabetic problem','medical'],[/^PREG/,'Pregnancy call','medical'],[/^HEMO|^BLEED/,'Bleeding','medical'],[/^CHOK/,'Choking','medical'],[/^BACK/,'Back pain','medical'],[/^HEADA/,'Headache','medical'],[/^ASSAULT/,'Assault injury','medical'],[/^BURN/,'Burn injury','medical'],[/^STAB|^GUNSHOT|^GSW|^SHOOT/,'Shooting or stabbing injury','medical']];
+const UNITS={EN:'Engine',TR:'Truck',MED:'Medic',SQ:'Squad',TW:'Tower',RE:'Rescue'};
+const KINDS={all:'All',police:'Police',fire:'Fire',crash:'Crashes',medical:'Medical'};
+const SERIOUS=/SHOOT|OFFICER DOWN|ROBBERY|HOMICIDE|SHOTS|STABB|CUTTING|HOSTAGE|BOMB|ACTIVE|KIDNAP/;
+const small={and:1,of:1,in:1,at:1,the:1,with:1};
+const title=s=>String(s??'').toLowerCase().replace(/[a-z0-9']+/g,(w,i)=>i&&small[w]?w:w[0].toUpperCase()+w.slice(1)).replace(/\b(N|S|E|W)(e|w)\b/g,(m,a,b)=>a+b.toUpperCase());
+const sentence=s=>{s=String(s??'').toLowerCase().replace(/^non-residence-burglary alarm$/,'business burglar alarm').replace(/^residence-burglary alarm$/,'home burglar alarm').replace(/\//g,' or ');return s[0]?s[0].toUpperCase()+s.slice(1):'Police call'};
+const clock=t=>new Date(t).toLocaleTimeString('en-US',{timeZone:'America/Chicago',hour:'numeric',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleDateString('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric'});
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));return m<1?'just now':m<60?m+' min ago':m<1440?Math.floor(m/60)+' hr ago':Math.floor(m/1440)+' days ago'};
+const feeds={police:{name:'Police'},fire:{name:'Fire and medical'},water:{name:'Water outage'},weather:{name:'Weather'}};
+let quiet=store.get('quiet')==='1',kind=store.get('kind'),sound=false,audio,seen=null,fresh=new Set(),obs='';
+if(!KINDS[kind])kind='all';
+$('find').value=store.get('find')||'';
+
+const json=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),15e3);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);const d=await r.json();if(d.error)throw Error(d.error.message);return d}finally{clearTimeout(t)}};
+const rows=async u=>(await json(u+'/query?where=1%3D1&outFields=*&returnGeometry=false&f=json')).features.map(f=>f.attributes);
+const edited=async u=>(await json(u+'?f=json')).editingInfo?.dataLastEditDate;
+
+function police(list){
+  const m=new Map();
+  for(const a of list){const type=a.IncidentTypeName||'';const id=['p',a.IncidentTypeCode,a.CallReceivedTime,a.Location].join('|');
+    m.set(id,{id,kind:'police',t:a.CallReceivedTime,name:sentence(type),where:title(a.Location),area:title(a.CityName),note:title(a.LocationDescription),big:SERIOUS.test(type.toUpperCase()),map:a.Location})}
+  return[...m.values()];
+}
+function fire(list){
+  const m=new Map();
+  for(const a of list){const id='f|'+a.event_number;let c=m.get(id);
+    if(!c){const code=String(a.incident_type_id||'').toUpperCase(),hit=TYPES.find(x=>x[0].test(code));
+      c={id,t:a.DispatchDateTime,kind:hit?hit[2]:'fire',name:hit?hit[1]:'Fire Department call',code,area:ZIPS[a.PostalCode]||'',where:a.PostalCode?'ZIP '+a.PostalCode:'',units:[]};m.set(id,c)}
+    c.t=Math.min(c.t,a.DispatchDateTime);if(a.Unit_ID&&!c.units.includes(a.Unit_ID))c.units.push(a.Unit_ID)}
+  for(const c of m.values())c.big=c.units.length>=5;
+  return[...m.values()];
+}
+const unit=u=>{const x=/^([A-Z]+)0*(\d+)$/.exec(u);return x&&UNITS[x[1]]?UNITS[x[1]]+' '+x[2]:u};
+
+async function load(key,get){
+  const f=feeds[key];
+  try{const d=await get();
+    // The city rewrites its tables on each update, so one empty answer can be a mid-update blip. Believe it the second time.
+    if(Array.isArray(d)&&!d.length&&f.data?.length&&!f.blank){f.blank=true}else{f.data=d;f.blank=false}
+    f.ok=Date.now();f.err=false}
+  catch{f.err=true}
+}
+let busy=false,last=0;
+async function refresh(){
+  if(busy)return;busy=true;last=Date.now();
+  await Promise.all([
+    load('police',async()=>police(await rows(POLICE))),
+    load('fire',async()=>fire(await rows(FIRE))),
+    load('water',()=>rows(WATER)),
+    load('weather',async()=>(await json('https://api.weather.gov/alerts/active?zone=TNC037,TNZ027')).features.map(f=>f.properties)),
+    edited(POLICE).then(t=>feeds.police.edit=t,()=>{}),edited(FIRE).then(t=>feeds.fire.edit=t,()=>{}),
+    json('https://api.weather.gov/stations/KBNA/observations/latest').then(d=>{const p=d.properties,c=p.temperature?.value;obs=c==null?'':`${Math.round(c*9/5+32)}° ${p.textDescription||''} at the airport, ${clock(Date.parse(p.timestamp))}`},()=>{obs=''})
+  ]);
+  const ids=[...(feeds.police.data||[]),...(feeds.fire.data||[])].map(c=>c.id).concat((feeds.weather.data||[]).map(a=>'w|'+a.id));
+  fresh=new Set();
+  if(seen){for(const i of ids)if(!seen.has(i))fresh.add(i)}
+  if(feeds.police.data&&feeds.fire.data){seen??=new Set();ids.forEach(i=>seen.add(i))}
+  if(fresh.size&&sound)beep();
+  busy=false;draw();
+}
+function item(c){
+  const map=c.map?`https://maps.apple.com/?q=${encodeURIComponent(c.map.replace(' / ',' & ')+', Nashville, TN')}`:'';
+  const place=[c.where,c.area].filter(Boolean).map(esc).join(', ')||'Location not given';
+  return`<li class="${c.kind}${c.big?' big':''}${fresh.has(c.id)?' new':''}"><time datetime="${new Date(c.t).toISOString()}">${clock(c.t)}<small>${ago(c.t)}</small></time><div><h3>${esc(c.name)}</h3><p>${map?`<a href="${esc(map)}" target="_blank" rel="noopener">${place}</a>`:place}${c.note?'. '+esc(c.note):''}</p><p class="soft"><span class="k">${KINDS[c.kind]==='Crashes'?'Crash':KINDS[c.kind]}</span>${c.units?`, ${c.units.length} ${c.units.length===1?'unit':'units'}: ${esc(c.units.map(unit).join(', '))}. City code ${esc(c.code)}`:''}</p></div></li>`;
+}
+function draw(){
+  const all=[...(feeds.police.data||[]),...(feeds.fire.data||[])].sort((a,b)=>b.t-a.t);
+  const q=$('find').value.trim().toLowerCase();
+  const near=all.filter(c=>!(quiet&&/burglar alarm/i.test(c.name))).filter(c=>!q||[c.name,c.where,c.area,c.note].join(' ').toLowerCase().includes(q));
+  $('chips').innerHTML=Object.entries(KINDS).map(([k,n])=>`<button data-k="${k}" aria-pressed="${k===kind}">${n} ${(k==='police'?feeds.police:k==='all'?{data:1}:feeds.fire).data?k==='all'?near.length:near.filter(c=>c.kind===k).length:'?'}</button>`).join('');
+  const show=near.filter(c=>kind==='all'||c.kind===kind),now=show.filter(c=>Date.now()-c.t<OLD),old=show.filter(c=>Date.now()-c.t>=OLD);
+  $('quiet').setAttribute('aria-pressed',quiet);
+  const ready=feeds.police.data||feeds.fire.data;
+  $('now').innerHTML=now.map(item).join('')||`<li style="display:block">${!ready?'Waiting for the city feeds.':q||kind!=='all'?'Nothing matches in the last three hours. Clear the filter to see all of Davidson County.':'No active calls listed in the last three hours.'}</li>`;
+  $('old').innerHTML=old.map(item).join('');$('oldwrap').hidden=!old.length;
+  const w=(feeds.water.data||[]).filter(a=>!q||[a.Address,a.City,a.Zipcode].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.Date_Created-a.Date_Created);
+  $('waterwrap').hidden=!w.length||kind!=='all';
+  $('water').innerHTML=w.map(a=>`<li><time>${day(a.Date_Created)}<small>${clock(a.Date_Created)}</small></time><div>${esc(title(a.Address))}, ${esc(title(a.City))} ${esc(a.Zipcode)}${a.Notes?`<p class="soft">${esc(a.Notes)}</p>`:''}</div></li>`).join('');
+  const bad=Object.values(feeds).filter(f=>f.err);
+  $('problems').textContent=bad.map(f=>`${f.name} feed didn't answer. ${f.ok?'Showing what it said at '+clock(f.ok)+'.':'Trying again shortly.'}`).join(' ');
+  const s=$('status'),p=feeds.police,f=feeds.fire;
+  s.className=p.err||f.err?'bad':'';
+  s.textContent=!p.ok&&!f.ok?(p.err?'Can\'t reach the city feeds. Trying again.':'Connecting to the live feeds…'):`Checked ${clock(Math.max(p.ok||0,f.ok||0))}. City last updated ${[p.edit&&'police '+ago(p.edit),f.edit&&'fire '+ago(f.edit)].filter(Boolean).join(', ')||'at an unknown time'}.`;
+  weather();
+}
+let wxKey='';
+function weather(){
+  const f=feeds.weather,a=f.data,key=JSON.stringify([a?.map(x=>x.id),obs,f.err]);
+  if(key===wxKey)return;wxKey=key;
+  $('wx').className='wx'+(a?.length?' alert':'');
+  $('wx').innerHTML=(!a?`<p>${f.err?'Weather alerts can\'t be reached right now. Check weather.gov.':'Checking weather alerts…'}</p>`:a.length?a.map(x=>`<h2 style="margin:0">${esc(x.event)}</h2><p>${esc(x.headline)}</p><details><summary>Read the full alert</summary><pre>${esc(x.description)}\n\n${esc(x.instruction)}</pre></details>`).join(''):`<h3>No weather alerts for Davidson County</h3>`)+(obs?`<p>${esc(obs)}</p>`:'');
+}
+function beep(){try{audio.resume();[0,.18].forEach((d,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+d;o.frequency.value=i?1175:880;g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.16);o.connect(g).connect(audio.destination);o.start(t);o.stop(t+.17)})}catch{}}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(b){kind=b.dataset.k;store.set('kind',kind);fresh=new Set();draw();$('chips').querySelector(`[data-k=${kind}]`).focus()}};
+$('find').oninput=()=>{store.set('find',$('find').value);fresh=new Set();draw()};
+$('quiet').onclick=()=>{quiet=!quiet;store.set('quiet',quiet?'1':'0');fresh=new Set();draw()};
+$('sound').onclick=e=>{sound=!sound;e.target.textContent=sound?'Sound on':'Sound off';e.target.setAttribute('aria-pressed',sound);if(sound){audio??=new(window.AudioContext||window.webkitAudioContext)();beep()}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-last>15e3)refresh()});
+setInterval(()=>{if(!document.hidden||sound)refresh()},EVERY);
+draw();refresh();
+}
+</script>
+</body>
+</html>
